@@ -15,6 +15,8 @@
   --primary: #00f2ff;
   --primary-text: #000000;
   --primary-glow: rgba(0, 242, 255, 0.3);
+  --warning: #ff9d00;
+  --evidence-text: #fbbf24;
   color-scheme: dark;
 }
 
@@ -33,6 +35,8 @@
   --primary: #0ea5e9;
   --primary-text: #ffffff;
   --primary-glow: rgba(14, 165, 233, 0.3);
+  --warning: #b45309;
+  --evidence-text: #92400e;
   color-scheme: light;
 }
 
@@ -45,7 +49,7 @@
   --color-inner-light: var(--inner-bg-light);
   --color-border: var(--glass-border);
   --color-danger: #ff003c;
-  --color-warning: #ff9d00;
+  --color-warning: var(--warning);
   --color-success: #00ff88;
   
   --color-gray-100: var(--text-color);
@@ -107,3 +111,8 @@ h1, h2, h3, h4, h5, h6 {
 ::-webkit-scrollbar-thumb {
   @apply bg-white/10 rounded-full hover:bg-white/20 transition-all;
 }
+
+.text-evidence {
+  color: var(--evidence-text);
+}
+
