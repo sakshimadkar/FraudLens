@@ -33,7 +33,7 @@ const Landing = () => {
                         transition={{ duration: 0.5, delay: 0.2 }}
                         className="text-xl text-gray-400 mb-10 max-w-xl mx-auto lg:mx-0"
                     >
-                        FraudLens uses advanced Llama 3.3 AI to analyze suspicious messages and URLs, keeping you and your data safe from phishing and fraudulent attacks.
+                        FraudLens uses Groq-hosted GPT-OSS AI to analyze suspicious messages and URLs, helping you identify phishing and fraud indicators.
                     </motion.p>
 
                     <motion.div 
@@ -74,7 +74,7 @@ const Landing = () => {
                                 </div>
                                 <div>
                                     <p className="font-bold">Real-time Detection</p>
-                                    <p className="text-sm text-gray-400">Instant results powered by Llama 3.3.</p>
+                                    <p className="text-sm text-gray-400">Instant results powered by GPT-OSS 120B.</p>
                                 </div>
                             </div>
                             <div className="flex items-center gap-4 p-4 bg-white/5 rounded-2xl border border-white/5">

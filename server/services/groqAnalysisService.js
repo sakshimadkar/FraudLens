@@ -16,6 +16,9 @@ const getGroqClient = () => {
         if (!apiKey) {
             require('dotenv').config();
         }
+        if (!process.env.GROQ_API_KEY) {
+            throw new GroqServiceError('GROQ_API_KEY is not configured', 503);
+        }
         groqClientInstance = new Groq({ apiKey: process.env.GROQ_API_KEY });
     }
     return groqClientInstance;
@@ -262,7 +265,7 @@ const analyzeContent = async ({ content, type }) => {
         Ensure the response is ONLY valid JSON.
     `;
 
-    const primaryModel = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+    const primaryModel = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
     const candidateModels = [...new Set([primaryModel, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'])];
 
     let chatCompletion = null;

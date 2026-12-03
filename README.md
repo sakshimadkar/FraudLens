@@ -3,7 +3,7 @@
 <div align="center">
 
 [![Status](https://img.shields.io/badge/status-active-success.svg?style=for-the-badge&logo=github&color=00FF88)]()
-[![Model](https://img.shields.io/badge/AI_Engine-Llama_3.3_70B-purple.svg?style=for-the-badge&logo=meta&color=7000FF)]()
+[![Model](https://img.shields.io/badge/AI_Engine-GPT--OSS_120B-purple.svg?style=for-the-badge&logo=openai&color=7000FF)]()
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=for-the-badge&logo=open-source-initiative&color=00F2FF)]()
 [![Security](https://img.shields.io/badge/security-hardened-success.svg?style=for-the-badge&logo=gitbook&color=00FF88)]()
 
@@ -32,7 +32,7 @@
 
 ## 🛡️ Hero & Overview
 
-**FraudLens** is a professional-grade cybersecurity SaaS platform built to shield individuals and organizations from the ever-evolving threat landscape of digital scams. Standard scanners rely purely on static, outdated blacklists; **FraudLens** leverages high-speed, state-of-the-art **Llama 3.3 (70B) AI** threat intelligence alongside OCR-powered screenshot scanners to dissect, analyze, and diagnose malicious intent in real time. 
+**FraudLens** is a professional-grade cybersecurity SaaS platform built to shield individuals and organizations from the ever-evolving threat landscape of digital scams. Standard scanners rely purely on static, outdated blacklists; **FraudLens** uses Groq-hosted **GPT-OSS 120B** analysis alongside OCR-powered screenshot scanning to identify potential fraud indicators in real time.
 
 Whether it is a spoofed bank notification, an urgent phishing SMS, a fraudulent cryptocurrency job offer, or a malicious URL disguised with URL-shortening tricks, FraudLens exposes the attack vectors before they can inflict damage.
 
@@ -43,8 +43,8 @@ Whether it is a spoofed bank notification, an urgent phishing SMS, a fraudulent 
 | Engine Vector | Detection Capability | Analysis Core | Status |
 | :--- | :--- | :--- | :--- |
 | **🔍 URL Scan Engine** | Detects malicious domains, spoofed brand links, and hidden URL redirections. | Real-time heuristics & DNS patterns | `PRODUCTION` |
-| **💬 Message Analyzer** | Dissects social engineering tactics, panic-inducing language, and spoofing. | NLP semantic analysis (Llama 3.3) | `PRODUCTION` |
-| **📸 OCR Image Scan** | Extracts written text from uploaded screenshots using optical character recognition. | Tesseract.js Engine | `PRODUCTION` |
+| **💬 Message Analyzer** | Dissects social engineering tactics, panic-inducing language, and spoofing. | NLP semantic analysis (GPT-OSS 120B via Groq) | `PRODUCTION` |
+| **📄 OCR Image/PDF Scan** | Extracts text from screenshots and PDFs, including scanned PDF pages. | PDF.js + Tesseract.js | `PRODUCTION` |
 | **📊 Threat Analytics** | Beautiful real-time security dashboard reporting threats blocked and safety scores. | Interactive Recharts Engine | `PRODUCTION` |
 | **📋 PDF Threat Reports** | Generates detailed, professional cyber-threat reports with risk-factor lists. | jsPDF Autogen | `PRODUCTION` |
 
@@ -67,7 +67,7 @@ Once logged in, users get a comprehensive look at their personal security postur
 ![Dashboard Stats](./screenshots/1_dashboard_stats.png)
 
 ### 3. The Security Core (AI Scam Detector)
-Users paste content, URLs, or drag-and-drop suspicious screenshots. The OCR engine instantly transcribes texts for real-time Llama analysis.
+Users paste content, URLs, or upload screenshots and PDFs. PDF.js extracts selectable text and Tesseract OCR handles images and scanned PDF pages before GPT-OSS analysis.
 ![AI Scam Detector](./screenshots/2_scanner_input.png)
 
 ### 4. SOC Threat Center (Threat Analytics & Live Feed)
@@ -89,7 +89,7 @@ A dedicated ledger archiving all past threat scans. Users can review, filter, or
 | **Frontend** | React 19 • Vite • Tailwind CSS 4 • Framer Motion • Recharts |
 | **Backend** | Node.js • Express • REST APIs • JWT Auth |
 | **Database** | MongoDB • Mongoose ODM |
-| **AI / OCR** | Llama 3.3 70B (via Groq SDK) • Tesseract.js |
+| **AI / OCR** | GPT-OSS 120B (via Groq SDK) • PDF.js • Tesseract.js |
 | **Services** | Audio Notifications Web API • jsPDF • React Hot Toast |
 
 </div>
@@ -106,11 +106,11 @@ sequenceDiagram
     actor User as Security Auditor / User
     participant FE as React Client (Vite)
     participant BE as Express API Server
-    participant AI as Llama 3.3 Engine (Groq)
+    participant AI as GPT-OSS 120B Engine (Groq)
     participant DB as MongoDB Cluster
 
-    User->>FE: Submits Text / URL / Screenshot
-    Note over FE: If screenshot, FE executes OCR<br/>text extraction via Tesseract.js
+    User->>FE: Submits Text / URL / Image / PDF
+    Note over FE: PDF.js extracts PDF text;<br/>Tesseract.js OCRs images/scanned pages
     FE->>BE: POST /api/scan { content, type }
     Note over BE: Validate JWT Token &<br/>Sanitize Raw Input payload
     BE->>AI: Prompts Model with Strict JSON schema & content
@@ -129,7 +129,7 @@ sequenceDiagram
 ### 📋 Prerequisites
 * Node.js (v18+ recommended)
 * MongoDB (Local Instance or Atlas Cluster)
-* Groq API Key (For Llama 3.3 LLM access)
+* Groq API Key (GPT-OSS 120B is the default analysis model)
 
 ### 🔧 1. Clone & Install Dependencies
 ```bash
@@ -153,7 +153,10 @@ PORT=5000
 MONGO_URI=mongodb://localhost:27017/fraudlens
 JWT_SECRET=your_super_secret_jwt_signature
 GROQ_API_KEY=gsk_your_groq_key_here
+GROQ_MODEL=openai/gpt-oss-120b
 ```
+
+The client always targets `http://localhost:5000/api` in Vite development mode. For a production client build, set `VITE_API_URL` to the deployed API base including `/api` (for example, `https://your-backend.example/api`).
 
 ### ⚡ 3. Fire up the Engines
 ```bash
@@ -231,7 +234,4 @@ The `/scan` route is secured via JWT authentication:
 - [ ] **E-mail Scanner**: Outlook / Gmail integration to flag incoming phishing campaigns natively.
 - [ ] **Interactive Voice Analysis**: Scanning audio/voice files for tele-fraud spoofing vectors.
 - [ ] **Localization**: Deep multi-language scanning support for region-specific threat alerts.
-
-
-
 

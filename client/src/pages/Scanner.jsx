@@ -1,12 +1,13 @@
 import { useState, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Link as LinkIcon, MessageSquare, Image as ImageIcon, UploadCloud, X, CheckCircle, Volume2, VolumeX } from 'lucide-react';
+import { Search, Link as LinkIcon, MessageSquare, Image as ImageIcon, UploadCloud, X, CheckCircle, Volume2, VolumeX, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Loading from '../components/Loading';
 import ScanCard from '../components/ScanCard';
 import Tesseract from 'tesseract.js';
 import { audioNotifier } from '../utils/audio';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 const Scanner = () => {
     const { api } = useAuth();
@@ -19,50 +20,108 @@ const Scanner = () => {
     const toggleMute = () => {
         setIsMuted(audioNotifier.toggleMute());
     };
+    const [uploadedFile, setUploadedFile] = useState(null);
     const [imagePreview, setImagePreview] = useState(null);
     const [isDragging, setIsDragging] = useState(false);
     const [ocrLoading, setOcrLoading] = useState(false);
     const fileInputRef = useRef(null);
 
-    const handleImageUpload = (e) => {
+    const handleDocumentUpload = (e) => {
         const file = e.target.files?.[0];
-        if (file) processImage(file);
+        if (file) processDocument(file);
     };
 
     const handleDrop = (e) => {
         e.preventDefault();
         setIsDragging(false);
         const file = e.dataTransfer.files?.[0];
-        if (file && file.type.startsWith('image/')) processImage(file);
-        else toast.error('Please upload a valid image file');
+        if (file) processDocument(file);
     };
 
-    const processImage = (file) => {
+    const processDocument = (file) => {
+        const isImage = file.type.startsWith('image/');
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        if (!isImage && !isPdf) {
+            toast.error('Please upload an image or PDF file');
+            return;
+        }
+
+        setUploadedFile(file);
+        setImagePreview(null);
+        setContent('');
+        setResult(null);
+
+        if (!isImage) return;
+
         const reader = new FileReader();
-        reader.onloadend = () => {
+        reader.onload = () => {
             setImagePreview(reader.result);
-            setContent('');
-            setResult(null);
+        };
+        reader.onerror = () => {
+            setUploadedFile(null);
+            toast.error('Failed to load the image file');
         };
         reader.readAsDataURL(file);
     };
 
     const clearImage = () => {
+        setUploadedFile(null);
         setImagePreview(null);
         setContent('');
         setResult(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
     };
 
-    const extractTextFromImage = async () => {
-        if (!imagePreview) return null;
+    const extractTextFromDocument = async () => {
+        if (!uploadedFile) return null;
         setOcrLoading(true);
         try {
-            const { data: { text } } = await Tesseract.recognize(imagePreview, 'eng');
+            let text;
+            const isPdf = uploadedFile.type === 'application/pdf' || uploadedFile.name.toLowerCase().endsWith('.pdf');
+
+            if (isPdf) {
+                const pdfjs = await import('pdfjs-dist');
+                pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+
+                const pdf = await pdfjs.getDocument({ data: await uploadedFile.arrayBuffer() }).promise;
+                const pageTexts = [];
+                for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+                    const page = await pdf.getPage(pageNumber);
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items
+                        .map((item) => ('str' in item ? item.str : ''))
+                        .join(' ')
+                        .trim();
+
+                    if (pageText) {
+                        pageTexts.push(pageText);
+                        continue;
+                    }
+
+                    const viewport = page.getViewport({ scale: 1.75 });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.ceil(viewport.width);
+                    canvas.height = Math.ceil(viewport.height);
+                    const context = canvas.getContext('2d');
+                    if (!context) throw new Error('Unable to prepare a PDF page for text extraction');
+
+                    await page.render({ canvasContext: context, viewport }).promise;
+                    const { data: { text: imageText } } = await Tesseract.recognize(canvas, 'eng');
+                    pageTexts.push(imageText.trim());
+                    canvas.width = 0;
+                    canvas.height = 0;
+                }
+                text = pageTexts.filter(Boolean).join('\n');
+            } else {
+                if (!imagePreview) return null;
+                const result = await Tesseract.recognize(imagePreview, 'eng');
+                text = result.data.text;
+            }
+
             setContent(text);
             return text;
         } catch (error) {
-            toast.error('Failed to extract text from image');
+            toast.error(error.message || 'Failed to extract text from document');
             return null;
         } finally {
             setOcrLoading(false);
@@ -75,10 +134,10 @@ const Scanner = () => {
         let finalContent = content;
 
         if (type === 'image') {
-            if (!imagePreview) return toast.error('Please upload an image first');
-            finalContent = await extractTextFromImage();
+            if (!uploadedFile) return toast.error('Please upload an image or PDF first');
+            finalContent = await extractTextFromDocument();
             if (!finalContent || !finalContent.trim()) {
-                return toast.error('No readable text found in the image');
+                return toast.error('No readable text found in the uploaded file');
             }
         } else {
             if (!content.trim()) return toast.error('Please enter some content');
@@ -99,7 +158,7 @@ const Scanner = () => {
             }
             toast.success('Analysis complete!');
         } catch (err) {
-            toast.error('Failed to perform scan');
+            toast.error(err.response?.data?.message || err.message || 'Failed to perform scan');
         } finally {
             setLoading(false);
         }
@@ -117,7 +176,7 @@ const Scanner = () => {
 
             <div className="text-center mb-12">
                 <h1 className="text-4xl font-bold mb-4">AI Scam Detector</h1>
-                <p className="text-gray-400 text-lg">Paste a URL, message, or screenshot to analyze it for fraud.</p>
+                <p className="text-gray-400 text-lg">Paste a URL or message, or upload an image or PDF to analyze it for fraud.</p>
             </div>
 
             <div className="glass p-8 rounded-3xl mb-12 relative z-10">
@@ -145,7 +204,7 @@ const Scanner = () => {
                 <form onSubmit={handleScan} className="space-y-6">
                     {type === 'image' ? (
                         <div className="space-y-4">
-                            {!imagePreview ? (
+                                    {!uploadedFile ? (
                                 <div 
                                     className={`border-2 border-dashed rounded-2xl p-12 text-center transition-all ${isDragging ? 'border-primary bg-primary/10' : 'border-border hover:border-gray-400 bg-inner-light'}`}
                                     onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
@@ -157,12 +216,12 @@ const Scanner = () => {
                                         type="file" 
                                         ref={fileInputRef} 
                                         className="hidden" 
-                                        accept="image/*"
-                                        onChange={handleImageUpload}
+                                        accept="image/*,.pdf,application/pdf"
+                                        onChange={handleDocumentUpload}
                                     />
                                     <UploadCloud className="w-12 h-12 mx-auto mb-4 text-gray-400" />
-                                    <h3 className="text-xl font-bold mb-2">Upload a Screenshot</h3>
-                                    <p className="text-gray-400 text-sm">Drag and drop an image, or click to browse</p>
+                                    <h3 className="text-xl font-bold mb-2">Upload an Image or PDF</h3>
+                                    <p className="text-gray-400 text-sm">Drag and drop a file, or click to browse</p>
                                 </div>
                             ) : (
                                 <div className="relative rounded-2xl overflow-hidden border border-border bg-inner p-4">
@@ -173,7 +232,17 @@ const Scanner = () => {
                                     >
                                         <X className="w-4 h-4" />
                                     </button>
-                                    <img src={imagePreview} alt="Preview" className="w-full max-h-[400px] object-contain rounded-lg" />
+                                    {imagePreview ? (
+                                        <img src={imagePreview} alt="Preview" className="w-full max-h-[400px] object-contain rounded-lg" />
+                                    ) : (
+                                        <div className="flex items-center justify-center gap-3 py-12">
+                                            <FileText className="w-10 h-10 text-primary" />
+                                            <div>
+                                                <p className="font-bold break-all">{uploadedFile.name}</p>
+                                                <p className="text-sm text-gray-400">PDF document ready for analysis</p>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                             {content && type === 'image' && (
@@ -193,7 +262,7 @@ const Scanner = () => {
                     )}
                     
                     <button 
-                        disabled={loading || ocrLoading || (type === 'image' && !imagePreview)}
+                        disabled={loading || ocrLoading || (type === 'image' && (!uploadedFile || (uploadedFile.type.startsWith('image/') && !imagePreview)))}
                         className="btn-primary w-full py-4 flex items-center justify-center gap-3 text-lg disabled:opacity-50"
                     >
                         {ocrLoading ? 'Extracting Text (OCR)...' : loading ? 'Analyzing Threats...' : (
